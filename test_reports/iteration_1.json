@@ -1,0 +1,28 @@
+{
+  "summary": "First-finish smoke test of SSS Trading BMS. Backend auth, dashboard stats/charts, products, godowns, and global search endpoints work correctly. Frontend login, dashboard with all 12 KPIs, 5+ chart wrappers, sidebar (10 nav items), Inventory (6 seeded products), Sales (add sale + record request buttons), Reports (print/pdf/csv buttons), and global topbar search all render and behave as expected. No JS console errors observed.",
+  "tested_scope": ["backend", "frontend", "auth", "integration"],
+  "passed": [
+    "POST /api/auth/login returns token+user for owner@sss.com/owner123",
+    "GET /api/dashboard/stats returns 12 KPI fields (total_inventory, total_products, total_godowns, total_stock_value, sales_today, sales_month, pending_customer_payments, pending_supplier_payments, low_stock_count, out_of_stock_count, employees_present, alerts_count)",
+    "GET /api/dashboard/charts returns sales_trend, inventory_by_godown, fast_moving series",
+    "GET /api/products returns 6 seeded products with stock_by_godown and 3 price tiers",
+    "GET /api/godowns returns 3 seeded godowns",
+    "GET /api/search?q=rice returns grouped results (products, ...)",
+    "Frontend login flow via data-testid login-email/password/submit lands on Dashboard",
+    "All 12 KPI cards present with expected data-testids (kpi-inventory ... kpi-alerts)",
+    "12 recharts chart wrappers rendered (>=5 required)",
+    "Sidebar navigation shows all 10 nav-* testids",
+    "Inventory page lists 6 product rows and exposes btn-add-product",
+    "Global topbar search present; typing 'rice' produces result nodes",
+    "Sales page exposes btn-add-sale and btn-record-request",
+    "Reports page exposes btn-print-report, btn-pdf-report, btn-csv-report"
+  ],
+  "failed": [],
+  "action_items": [
+    "Optional: deeper e2e for create/pay/transfer/print dialogs is deferred to full testing pass"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": "Review request mentioned GET /api/dashboard/kpis; actual endpoint is /api/dashboard/stats (which the frontend uses correctly). No fix needed."
+}
