@@ -1,0 +1,122 @@
+{
+  "theme": "LIGHT",
+  "archetype": "Custom Swiss & High-Contrast (Modern SaaS)",
+  "typography": {
+    "fonts": {
+      "heading": "Outfit, sans-serif",
+      "body": "Manrope, sans-serif"
+    },
+    "scale": {
+      "h1": "text-4xl sm:text-5xl tracking-tight font-semibold text-slate-900",
+      "h2": "text-2xl sm:text-3xl tracking-tight font-semibold text-slate-900",
+      "h3": "text-xl font-semibold tracking-tight text-slate-900",
+      "body": "text-sm text-slate-600 leading-relaxed",
+      "small": "text-xs text-slate-500 font-medium uppercase tracking-wider"
+    },
+    "instructions": "Use Outfit for all headings to give a premium SaaS feel. Use Manrope for body text for maximum legibility. Never use generic fonts like Inter or Roboto for headings."
+  },
+  "colors": {
+    "background": {
+      "base": "#FFFFFF",
+      "surface": "#FFFFFF",
+      "muted": "#F8FAFC"
+    },
+    "text": {
+      "primary": "#0F172A",
+      "secondary": "#64748B",
+      "inverse": "#FFFFFF"
+    },
+    "accents": {
+      "brand_blue": "#2563EB",
+      "brand_blue_light": "#EFF6FF",
+      "success_green": "#10B981",
+      "success_green_light": "#ECFDF5",
+      "warning_orange": "#F59E0B",
+      "warning_orange_light": "#FFFBEB",
+      "danger_red": "#EF4444",
+      "danger_red_light": "#FEF2F2"
+    },
+    "border": "#E2E8F0",
+    "instructions": "Stick to a pure white background. Use slate-900 for primary text. Accent colors (blue, green, orange, red) should be used sparingly for KPIs, badges, and primary CTAs. Avoid full-color backgrounds for cards."
+  },
+  "spacing_and_layout": {
+    "grid": {
+      "dashboard_kpi": "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6",
+      "dashboard_charts": "grid grid-cols-1 lg:grid-cols-3 gap-6"
+    },
+    "padding": {
+      "container": "p-6 md:p-8",
+      "card": "p-6"
+    },
+    "instructions": "Follow the 'Control Room' grid layout. Use generous padding (p-6 or p-8) inside cards. Ensure tight optical alignment. Sidebar should be a fixed width with clean vertical spacing."
+  },
+  "surfaces_and_borders": {
+    "card": "bg-white border border-slate-200 rounded-xl shadow-sm",
+    "sidebar": "bg-white border-r border-slate-200",
+    "header": "bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-50",
+    "instructions": "Avoid heavy shadows. Use 1px subtle borders (border-slate-200) and very soft shadows (shadow-sm) to create a clean, crisp 'Linear/Notion' aesthetic. Max border radius is 12px (rounded-xl)."
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-blue-600 text-white hover:bg-blue-700 rounded-lg shadow-sm transition-colors font-medium px-4 py-2",
+      "secondary": "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg transition-colors font-medium px-4 py-2"
+    },
+    "badges": {
+      "success": "bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full px-2.5 py-0.5 text-xs font-semibold",
+      "warning": "bg-amber-50 text-amber-700 border border-amber-200 rounded-full px-2.5 py-0.5 text-xs font-semibold",
+      "danger": "bg-red-50 text-red-700 border border-red-200 rounded-full px-2.5 py-0.5 text-xs font-semibold",
+      "blue": "bg-blue-50 text-blue-700 border border-blue-200 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+    },
+    "tables": "Use Shadcn Table. Ensure header row has bg-slate-50. Text should be text-sm text-slate-600. First column text-slate-900 font-medium.",
+    "charts": "Use Recharts. Use clean lines, minimal grid lines (stroke-dasharray 3 3), and accent colors (blue and green) for data series. Avoid 3D charts."
+  },
+  "icons_and_assets": {
+    "library": "lucide-react",
+    "instructions": "Use lucide-react for all interface icons. Keep stroke width consistent (usually 2 or 1.5).",
+    "images": [
+      {
+        "category": "logo",
+        "url": "https://images.unsplash.com/photo-1650943574955-ac02c65cfc71",
+        "description": "Abstract blue light logo for SSS business"
+      },
+      {
+        "category": "employee_avatar_1",
+        "url": "https://images.pexels.com/photos/1181695/pexels-photo-1181695.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Smiling professional woman"
+      },
+      {
+        "category": "employee_avatar_2",
+        "url": "https://images.pexels.com/photos/29852895/pexels-photo-29852895.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Confident African woman in black suit"
+      },
+      {
+        "category": "product_box_1",
+        "url": "https://images.pexels.com/photos/9660888/pexels-photo-9660888.jpeg",
+        "description": "Red product boxes stacked"
+      },
+      {
+        "category": "product_box_2",
+        "url": "https://images.unsplash.com/photo-1577705998148-6da4f3963bc8",
+        "description": "Brown cardboard box"
+      }
+    ]
+  },
+  "animations_and_motion": {
+    "hover_states": "All interactive elements must have a smooth hover state using tailwind transitions (transition-colors duration-200).",
+    "page_transitions": "Use simple fade-in for page loads. Stagger list items if using Framer Motion.",
+    "instructions": "Keep motion minimal and professional. Focus on micro-interactions for feedback."
+  },
+  "accessibility": {
+    "contrast": "Ensure all text meets minimum contrast ratios against white/slate-50 backgrounds.",
+    "testing": "All interactive and key informational elements MUST include a data-testid attribute in kebab-case format."
+  },
+  "instructions_to_main_agent": [
+    "Use Shadcn UI components as the base but customize them to match the 'Linear/Notion' minimal aesthetic with 1px borders and no heavy shadows.",
+    "Implement a sidebar navigation using Lucide icons. The active state should have a subtle blue background (bg-blue-50 text-blue-700).",
+    "The top navigation must display 'SSS' prominently.",
+    "For the 12 KPI cards, use a 4-column grid. Display the main metric prominently, with a small badge indicating trend (using success_green or danger_red).",
+    "Build the UI with a strict adherence to the white background and slate text, using blue and green only for highlights and CTAs.",
+    "Use the exact font families (Outfit, Manrope) via Google Fonts in index.html or layout wrapper.",
+    "Implement charts using Recharts with clean, minimal tooltips and axes."
+  ]
+}
