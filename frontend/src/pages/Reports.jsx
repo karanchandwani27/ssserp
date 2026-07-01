@@ -76,17 +76,17 @@ export default function Reports() {
         };
       case "sales":
         return {
-          columns: ["Date", "Customer", "Product", "Qty", "Rate", "Total", "Mode", "Due"],
+          columns: ["Date", "Customer", "Product", "Qty", "Rate", "Amount", "Mode", "Bill Total"],
           rows: (data.sales || [])
-            .filter((s) => filterDate(s.sale_date) && filterQ(s, ["customer_name", "product_name"]))
-            .map((s) => [s.sale_date, s.customer_name, s.product_name, s.quantity, inr(s.selling_price), inr(s.total), s.payment_mode, inr(s.due)]),
+            .filter((s) => filterDate(s.sale_date) && filterQ(s, ["customer_name"]))
+            .flatMap((s) => (s.items || []).map((it) => [s.sale_date, s.customer_name, it.product_name, it.quantity, inr(it.price), inr(it.amount), s.payment_mode, inr(s.total)])),
         };
       case "purchases":
         return {
-          columns: ["Date", "Supplier", "Product", "Qty", "Rate", "Total", "Due"],
+          columns: ["Date", "Supplier", "Product", "Qty", "Rate", "Amount", "Bill Total"],
           rows: (data.purchases || [])
-            .filter((p) => filterDate(p.purchase_date) && filterQ(p, ["supplier_name", "product_name"]))
-            .map((p) => [p.purchase_date, p.supplier_name, p.product_name, p.quantity, inr(p.purchase_price), inr(p.total), inr(p.due)]),
+            .filter((p) => filterDate(p.purchase_date) && filterQ(p, ["supplier_name"]))
+            .flatMap((p) => (p.items || []).map((it) => [p.purchase_date, p.supplier_name, it.product_name, it.quantity, inr(it.price), inr(it.amount), inr(p.total)])),
         };
       case "customers":
         return {

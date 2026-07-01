@@ -106,6 +106,35 @@ async def logout(user: dict = Depends(get_current_user)):
     return {"ok": True}
 
 
+class UpdateCredentialsRequest(BaseModel):
+    current_password: str
+    new_email: Optional[EmailStr] = None
+    new_password: Optional[str] = None
+    business_name: Optional[str] = None
+
+
+@api.post("/auth/update-credentials")
+async def update_credentials(data: UpdateCredentialsRequest, user: dict = Depends(get_current_user)):
+    full = await db.users.find_one({"id": user["id"]})
+    if not full or not verify_password(data.current_password, full["password_hash"]):
+        raise HTTPException(401, "Current password is incorrect")
+    updates = {}
+    if data.new_email and data.new_email.lower() != full["email"]:
+        exists = await db.users.find_one({"email": data.new_email.lower()})
+        if exists:
+            raise HTTPException(400, "Email already in use")
+        updates["email"] = data.new_email.lower()
+    if data.new_password:
+        if len(data.new_password) < 6:
+            raise HTTPException(400, "Password must be at least 6 characters")
+        updates["password_hash"] = hash_password(data.new_password)
+    if data.business_name is not None:
+        await db.settings.update_one({"key": "business_name"}, {"$set": {"value": data.business_name}}, upsert=True)
+    if updates:
+        await db.users.update_one({"id": user["id"]}, {"$set": updates})
+    return {"ok": True, "email": updates.get("email", full["email"])}
+
+
 # ---------- Models ----------
 class Godown(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -207,13 +236,17 @@ class AttendanceIn(BaseModel):
     status: Literal["Present", "Absent", "Half Day"]
 
 
-class PurchaseIn(BaseModel):
-    supplier_id: str
+class LineItem(BaseModel):
     product_id: str
     quantity: float
     unit: str = "pcs"
-    purchase_price: float
+    price: float  # purchase_price for purchase, selling_price for sale
     godown_id: str
+
+
+class PurchaseIn(BaseModel):
+    supplier_id: str
+    items: List[LineItem]
     freight: float = 0
     remarks: str = ""
     purchase_date: str = Field(default_factory=lambda: date.today().isoformat())
@@ -222,14 +255,19 @@ class PurchaseIn(BaseModel):
 
 class SaleIn(BaseModel):
     customer_id: str
-    product_id: str
-    quantity: float
-    unit: str = "pcs"
-    selling_price: float
+    items: List[LineItem]
     freight: float = 0
     payment_mode: Literal["Cash", "Credit", "Online"]
-    godown_id: str
     sale_date: str = Field(default_factory=lambda: date.today().isoformat())
+    remarks: str = ""
+
+
+class OrderIn(BaseModel):
+    customer_id: str
+    items: List[LineItem]
+    freight: float = 0
+    order_date: str = Field(default_factory=lambda: date.today().isoformat())
+    expected_delivery: str = ""
     remarks: str = ""
 
 
@@ -430,38 +468,43 @@ async def list_purchases(user=Depends(get_current_user)):
 
 @api.post("/purchases")
 async def create_purchase(data: PurchaseIn, user=Depends(get_current_user)):
-    prod = await db.products.find_one({"id": data.product_id})
     sup = await db.suppliers.find_one({"id": data.supplier_id})
-    god = await db.godowns.find_one({"id": data.godown_id})
-    if not prod or not sup or not god:
-        raise HTTPException(400, "Invalid product/supplier/godown")
-    total = data.quantity * data.purchase_price + data.freight
+    if not sup:
+        raise HTTPException(400, "Invalid supplier")
+    if not data.items:
+        raise HTTPException(400, "At least one item required")
+    line_items = []
+    subtotal = 0.0
+    for it in data.items:
+        prod = await db.products.find_one({"id": it.product_id})
+        god = await db.godowns.find_one({"id": it.godown_id})
+        if not prod or not god:
+            raise HTTPException(400, "Invalid product/godown in line item")
+        amount = it.quantity * it.price
+        subtotal += amount
+        line_items.append({
+            "product_id": it.product_id, "product_name": prod["name"],
+            "godown_id": it.godown_id, "godown_name": god["name"],
+            "quantity": it.quantity, "unit": it.unit, "price": it.price, "amount": amount,
+        })
+    total = subtotal + data.freight
     due = 0 if data.paid else total
     doc = {
         "id": new_id(),
-        "supplier_id": data.supplier_id,
-        "supplier_name": sup["name"],
-        "product_id": data.product_id,
-        "product_name": prod["name"],
-        "godown_id": data.godown_id,
-        "godown_name": god["name"],
-        "quantity": data.quantity,
-        "unit": data.unit,
-        "purchase_price": data.purchase_price,
-        "freight": data.freight,
-        "total": total,
-        "due": due,
+        "supplier_id": data.supplier_id, "supplier_name": sup["name"],
+        "items": line_items, "subtotal": subtotal, "freight": data.freight,
+        "total": total, "due": due,
         "purchase_date": data.purchase_date,
         "due_date": (datetime.fromisoformat(data.purchase_date) + timedelta(days=15)).date().isoformat(),
-        "remarks": data.remarks,
-        "created_at": now_iso(),
+        "remarks": data.remarks, "created_at": now_iso(),
     }
     await db.purchases.insert_one(doc)
-    # update product stock
-    stock = prod.get("stock_by_godown", {})
-    stock[data.godown_id] = stock.get(data.godown_id, 0) + data.quantity
-    await db.products.update_one({"id": data.product_id}, {"$set": {"stock_by_godown": stock}})
-    # update supplier payable
+    # update stock per line
+    for it in line_items:
+        prod = await db.products.find_one({"id": it["product_id"]})
+        stock = prod.get("stock_by_godown", {})
+        stock[it["godown_id"]] = stock.get(it["godown_id"], 0) + it["quantity"]
+        await db.products.update_one({"id": it["product_id"]}, {"$set": {"stock_by_godown": stock}})
     if due > 0:
         await db.suppliers.update_one({"id": data.supplier_id}, {"$inc": {"payable": due}})
     doc.pop("_id", None)
@@ -473,12 +516,12 @@ async def delete_purchase(pid: str, user=Depends(get_current_user)):
     p = await db.purchases.find_one({"id": pid})
     if not p:
         raise HTTPException(404, "Not found")
-    # reverse stock
-    prod = await db.products.find_one({"id": p["product_id"]})
-    if prod:
-        stock = prod.get("stock_by_godown", {})
-        stock[p["godown_id"]] = max(0, stock.get(p["godown_id"], 0) - p["quantity"])
-        await db.products.update_one({"id": prod["id"]}, {"$set": {"stock_by_godown": stock}})
+    for it in p.get("items", []):
+        prod = await db.products.find_one({"id": it["product_id"]})
+        if prod:
+            stock = prod.get("stock_by_godown", {})
+            stock[it["godown_id"]] = max(0, stock.get(it["godown_id"], 0) - it["quantity"])
+            await db.products.update_one({"id": prod["id"]}, {"$set": {"stock_by_godown": stock}})
     if p.get("due", 0) > 0:
         await db.suppliers.update_one({"id": p["supplier_id"]}, {"$inc": {"payable": -p["due"]}})
     await db.purchases.delete_one({"id": pid})
@@ -493,40 +536,46 @@ async def list_sales(user=Depends(get_current_user)):
 
 @api.post("/sales")
 async def create_sale(data: SaleIn, user=Depends(get_current_user)):
-    prod = await db.products.find_one({"id": data.product_id})
     cust = await db.customers.find_one({"id": data.customer_id})
-    god = await db.godowns.find_one({"id": data.godown_id})
-    if not prod or not cust or not god:
-        raise HTTPException(400, "Invalid product/customer/godown")
-    stock = prod.get("stock_by_godown", {})
-    avail = stock.get(data.godown_id, 0)
-    if avail < data.quantity:
-        raise HTTPException(400, f"Insufficient stock in {god['name']} (available: {avail})")
-    total = data.quantity * data.selling_price + data.freight
+    if not cust:
+        raise HTTPException(400, "Invalid customer")
+    if not data.items:
+        raise HTTPException(400, "At least one item required")
+    line_items = []
+    subtotal = 0.0
+    # validate stock per line
+    for it in data.items:
+        prod = await db.products.find_one({"id": it.product_id})
+        god = await db.godowns.find_one({"id": it.godown_id})
+        if not prod or not god:
+            raise HTTPException(400, "Invalid product/godown in line item")
+        avail = prod.get("stock_by_godown", {}).get(it.godown_id, 0)
+        if avail < it.quantity:
+            raise HTTPException(400, f"Insufficient stock for {prod['name']} in {god['name']} (available: {avail})")
+        amount = it.quantity * it.price
+        subtotal += amount
+        line_items.append({
+            "product_id": it.product_id, "product_name": prod["name"],
+            "godown_id": it.godown_id, "godown_name": god["name"],
+            "quantity": it.quantity, "unit": it.unit, "price": it.price, "amount": amount,
+        })
+    total = subtotal + data.freight
     due = total if data.payment_mode == "Credit" else 0
     doc = {
         "id": new_id(),
-        "customer_id": data.customer_id,
-        "customer_name": cust["name"],
-        "product_id": data.product_id,
-        "product_name": prod["name"],
-        "godown_id": data.godown_id,
-        "godown_name": god["name"],
-        "quantity": data.quantity,
-        "unit": data.unit,
-        "selling_price": data.selling_price,
-        "freight": data.freight,
-        "total": total,
-        "due": due,
-        "payment_mode": data.payment_mode,
+        "customer_id": data.customer_id, "customer_name": cust["name"],
+        "items": line_items, "subtotal": subtotal, "freight": data.freight,
+        "total": total, "due": due, "payment_mode": data.payment_mode,
         "sale_date": data.sale_date,
         "due_date": (datetime.fromisoformat(data.sale_date) + timedelta(days=15)).date().isoformat(),
-        "remarks": data.remarks,
-        "created_at": now_iso(),
+        "remarks": data.remarks, "created_at": now_iso(),
     }
     await db.sales.insert_one(doc)
-    stock[data.godown_id] = avail - data.quantity
-    await db.products.update_one({"id": data.product_id}, {"$set": {"stock_by_godown": stock}})
+    for it in line_items:
+        prod = await db.products.find_one({"id": it["product_id"]})
+        stock = prod.get("stock_by_godown", {})
+        stock[it["godown_id"]] = stock.get(it["godown_id"], 0) - it["quantity"]
+        await db.products.update_one({"id": it["product_id"]}, {"$set": {"stock_by_godown": stock}})
     if due > 0:
         await db.customers.update_one({"id": data.customer_id}, {"$inc": {"outstanding": due}})
     doc.pop("_id", None)
@@ -538,15 +587,88 @@ async def delete_sale(sid: str, user=Depends(get_current_user)):
     s = await db.sales.find_one({"id": sid})
     if not s:
         raise HTTPException(404, "Not found")
-    prod = await db.products.find_one({"id": s["product_id"]})
-    if prod:
-        stock = prod.get("stock_by_godown", {})
-        stock[s["godown_id"]] = stock.get(s["godown_id"], 0) + s["quantity"]
-        await db.products.update_one({"id": prod["id"]}, {"$set": {"stock_by_godown": stock}})
+    for it in s.get("items", []):
+        prod = await db.products.find_one({"id": it["product_id"]})
+        if prod:
+            stock = prod.get("stock_by_godown", {})
+            stock[it["godown_id"]] = stock.get(it["godown_id"], 0) + it["quantity"]
+            await db.products.update_one({"id": prod["id"]}, {"$set": {"stock_by_godown": stock}})
     if s.get("due", 0) > 0:
         await db.customers.update_one({"id": s["customer_id"]}, {"$inc": {"outstanding": -s["due"]}})
     await db.sales.delete_one({"id": sid})
     return {"ok": True}
+
+
+# ---------- Orders (convertible to Sales) ----------
+@api.get("/orders")
+async def list_orders(user=Depends(get_current_user)):
+    return await db.orders.find({}, {"_id": 0}).sort("order_date", -1).to_list(10000)
+
+
+@api.post("/orders")
+async def create_order(data: OrderIn, user=Depends(get_current_user)):
+    cust = await db.customers.find_one({"id": data.customer_id})
+    if not cust:
+        raise HTTPException(400, "Invalid customer")
+    if not data.items:
+        raise HTTPException(400, "At least one item required")
+    line_items = []
+    subtotal = 0.0
+    for it in data.items:
+        prod = await db.products.find_one({"id": it.product_id})
+        god = await db.godowns.find_one({"id": it.godown_id})
+        if not prod or not god:
+            raise HTTPException(400, "Invalid product/godown in line item")
+        amount = it.quantity * it.price
+        subtotal += amount
+        line_items.append({
+            "product_id": it.product_id, "product_name": prod["name"],
+            "godown_id": it.godown_id, "godown_name": god["name"],
+            "quantity": it.quantity, "unit": it.unit, "price": it.price, "amount": amount,
+        })
+    total = subtotal + data.freight
+    doc = {
+        "id": new_id(), "customer_id": data.customer_id, "customer_name": cust["name"],
+        "items": line_items, "subtotal": subtotal, "freight": data.freight, "total": total,
+        "order_date": data.order_date, "expected_delivery": data.expected_delivery,
+        "status": "Pending", "remarks": data.remarks, "created_at": now_iso(),
+    }
+    await db.orders.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.delete("/orders/{oid}")
+async def delete_order(oid: str, user=Depends(get_current_user)):
+    await db.orders.delete_one({"id": oid})
+    return {"ok": True}
+
+
+class OrderConvertIn(BaseModel):
+    payment_mode: Literal["Cash", "Credit", "Online"] = "Credit"
+
+
+@api.post("/orders/{oid}/convert")
+async def convert_order(oid: str, data: OrderConvertIn, user=Depends(get_current_user)):
+    o = await db.orders.find_one({"id": oid})
+    if not o:
+        raise HTTPException(404, "Order not found")
+    if o.get("status") == "Converted":
+        raise HTTPException(400, "Order already converted")
+    # build SaleIn payload
+    sale_items = [
+        LineItem(product_id=it["product_id"], quantity=it["quantity"], unit=it["unit"],
+                 price=it["price"], godown_id=it["godown_id"])
+        for it in o["items"]
+    ]
+    sale = SaleIn(
+        customer_id=o["customer_id"], items=sale_items, freight=o.get("freight", 0),
+        payment_mode=data.payment_mode, sale_date=date.today().isoformat(),
+        remarks=f"Converted from Order · {o.get('remarks', '')}",
+    )
+    created = await create_sale(sale, user)
+    await db.orders.update_one({"id": oid}, {"$set": {"status": "Converted", "sale_id": created["id"]}})
+    return {"ok": True, "sale": created}
 
 
 # ---------- Stock Transfer ----------
@@ -852,15 +974,17 @@ async def search(q: str = Query(..., min_length=1), user=Depends(get_current_use
     await collect("suppliers", "suppliers", ["name", "phone"])
     await collect("employees", "employees", ["name", "phone"])
     await collect("godowns", "godowns", ["name", "location"])
-    await collect("purchases", "purchases", ["supplier_name", "product_name"])
-    await collect("sales", "sales", ["customer_name", "product_name"])
+    await collect("purchases", "purchases", ["supplier_name"])
+    await collect("sales", "sales", ["customer_name"])
     return results
 
 
 # ---------- Business Config ----------
 @api.get("/config")
 async def get_config(user=Depends(get_current_user)):
-    return {"business_name": os.environ.get("BUSINESS_NAME", "SSS")}
+    row = await db.settings.find_one({"key": "business_name"})
+    name = row["value"] if row else os.environ.get("BUSINESS_NAME", "SSS")
+    return {"business_name": name}
 
 
 # ---------- Startup: seed owner + demo data ----------
@@ -994,7 +1118,7 @@ async def seed_demo():
 async def startup():
     await db.users.create_index("email", unique=True)
     await seed_owner()
-    await seed_demo()
+    # Demo data seeding is disabled — start with a clean database.
 
 
 @app.on_event("shutdown")

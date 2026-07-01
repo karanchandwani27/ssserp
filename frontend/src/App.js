@@ -13,6 +13,8 @@ import Employees from "@/pages/Employees";
 import Godowns from "@/pages/Godowns";
 import Alerts from "@/pages/Alerts";
 import Reports from "@/pages/Reports";
+import Orders from "@/pages/Orders";
+import Settings from "@/pages/Settings";
 import "@/App.css";
 
 const Protected = ({ children }) => {
@@ -47,6 +49,8 @@ function App() {
             <Route path="godowns" element={<Godowns />} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="reports" element={<Reports />} />
+            <Route path="orders" element={<Orders />} />
+            <Route path="settings" element={<Settings />} />
           </Route>
         </Routes>
       </BrowserRouter>
