@@ -4,7 +4,7 @@ import { Plus, Trash2, Pencil, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Modal, Row, inputCls } from "@/pages/Customers";
 
-const empty = { name: "", phone: "", address: "" };
+const empty = { name: "", phone: "", address: "", opening_balance: 0 };
 
 export default function Suppliers() {
   const [rows, setRows] = useState([]);
@@ -21,8 +21,8 @@ export default function Suppliers() {
 
   const save = async () => {
     try {
-      if (editId) await api.put(`/suppliers/${editId}`, form);
-      else await api.post("/suppliers", form);
+      if (editId) await api.put(`/suppliers/${editId}`, { ...form, opening_balance: Number(form.opening_balance) || 0 });
+      else await api.post("/suppliers", { ...form, opening_balance: Number(form.opening_balance) || 0 });
       toast.success("Saved");
       setOpen(false);
       setForm(empty);
@@ -104,7 +104,7 @@ export default function Suppliers() {
                   )}
                   <button
                     onClick={() => {
-                      setForm({ name: s.name, phone: s.phone, address: s.address });
+                      setForm({ name: s.name, phone: s.phone, address: s.address, opening_balance: s.payable || 0 });
                       setEditId(s.id);
                       setOpen(true);
                     }}
@@ -140,6 +140,9 @@ export default function Suppliers() {
           </Row>
           <Row label="Address">
             <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={inputCls} />
+          </Row>
+          <Row label="Opening Balance (₹) — amount we already owe supplier">
+            <input data-testid="sup-opening" type="number" value={form.opening_balance} onChange={(e) => setForm({ ...form, opening_balance: e.target.value })} className={inputCls} placeholder="0 for new supplier" />
           </Row>
         </Modal>
       )}

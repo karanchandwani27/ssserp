@@ -3,7 +3,7 @@ import api, { inr, formatApiErrorDetail } from "@/lib/api";
 import { Plus, Trash2, Pencil, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
-const empty = { name: "", phone: "", address: "" };
+const empty = { name: "", phone: "", address: "", opening_balance: 0 };
 
 export default function Customers() {
   const [rows, setRows] = useState([]);
@@ -20,8 +20,8 @@ export default function Customers() {
 
   const save = async () => {
     try {
-      if (editId) await api.put(`/customers/${editId}`, form);
-      else await api.post("/customers", form);
+      if (editId) await api.put(`/customers/${editId}`, { ...form, opening_balance: Number(form.opening_balance) || 0 });
+      else await api.post("/customers", { ...form, opening_balance: Number(form.opening_balance) || 0 });
       toast.success("Saved");
       setOpen(false);
       setForm(empty);
@@ -104,7 +104,7 @@ export default function Customers() {
                   )}
                   <button
                     onClick={() => {
-                      setForm({ name: c.name, phone: c.phone, address: c.address });
+                      setForm({ name: c.name, phone: c.phone, address: c.address, opening_balance: c.outstanding || 0 });
                       setEditId(c.id);
                       setOpen(true);
                     }}
@@ -140,6 +140,9 @@ export default function Customers() {
           </Row>
           <Row label="Address">
             <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={inputCls} />
+          </Row>
+          <Row label="Opening Balance (₹) — amount customer already owes">
+            <input data-testid="cust-opening" type="number" value={form.opening_balance} onChange={(e) => setForm({ ...form, opening_balance: e.target.value })} className={inputCls} placeholder="0 for new customer" />
           </Row>
         </Modal>
       )}

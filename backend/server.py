@@ -195,6 +195,14 @@ class CustomerIn(BaseModel):
     name: str
     phone: str = ""
     address: str = ""
+    opening_balance: float = 0  # positive = customer owes us
+
+
+class SupplierIn(BaseModel):
+    name: str
+    phone: str = ""
+    address: str = ""
+    opening_balance: float = 0  # positive = we owe supplier
 
 
 class Supplier(BaseModel):
@@ -205,12 +213,6 @@ class Supplier(BaseModel):
     address: str = ""
     payable: float = 0
     created_at: str = Field(default_factory=now_iso)
-
-
-class SupplierIn(BaseModel):
-    name: str
-    phone: str = ""
-    address: str = ""
 
 
 class Employee(BaseModel):
@@ -373,14 +375,17 @@ async def list_customers(user=Depends(get_current_user)):
 
 @api.post("/customers")
 async def create_customer(data: CustomerIn, user=Depends(get_current_user)):
-    c = Customer(**data.model_dump())
+    c = Customer(name=data.name, phone=data.phone, address=data.address, outstanding=data.opening_balance)
     await db.customers.insert_one(c.model_dump())
     return c
 
 
 @api.put("/customers/{cid}")
 async def update_customer(cid: str, data: CustomerIn, user=Depends(get_current_user)):
-    await db.customers.update_one({"id": cid}, {"$set": data.model_dump()})
+    updates = {"name": data.name, "phone": data.phone, "address": data.address}
+    if data.opening_balance is not None:
+        updates["outstanding"] = data.opening_balance
+    await db.customers.update_one({"id": cid}, {"$set": updates})
     return {"ok": True}
 
 
@@ -421,14 +426,17 @@ async def list_suppliers(user=Depends(get_current_user)):
 
 @api.post("/suppliers")
 async def create_supplier(data: SupplierIn, user=Depends(get_current_user)):
-    s = Supplier(**data.model_dump())
+    s = Supplier(name=data.name, phone=data.phone, address=data.address, payable=data.opening_balance)
     await db.suppliers.insert_one(s.model_dump())
     return s
 
 
 @api.put("/suppliers/{sid}")
 async def update_supplier(sid: str, data: SupplierIn, user=Depends(get_current_user)):
-    await db.suppliers.update_one({"id": sid}, {"$set": data.model_dump()})
+    updates = {"name": data.name, "phone": data.phone, "address": data.address}
+    if data.opening_balance is not None:
+        updates["payable"] = data.opening_balance
+    await db.suppliers.update_one({"id": sid}, {"$set": updates})
     return {"ok": True}
 
 

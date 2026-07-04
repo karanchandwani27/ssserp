@@ -50,13 +50,30 @@ export default function Sales() {
   };
 
   const openNew = () => {
+    const mainShop = godowns.find((g) => /main\s*shop/i.test(g.name)) || godowns[0];
     setForm({
-      customer_id: "", items: [{ ...emptyLine }], freight: 0, payment_mode: "Cash",
+      customer_id: "", items: [{ ...emptyLine, godown_id: mainShop?.id || "" }], freight: 0, payment_mode: "Cash",
       sale_date: new Date().toISOString().slice(0, 10), remarks: "",
     });
     setPriceTier("retail");
     setOpen(true);
   };
+
+  const addLine = () => {
+    const mainShop = godowns.find((g) => /main\s*shop/i.test(g.name)) || godowns[0];
+    setForm((f) => ({ ...f, items: [...f.items, { ...emptyLine, godown_id: mainShop?.id || "" }] }));
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const h = (e) => {
+      if (e.key === "Escape") setOpen(false);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") { e.preventDefault(); addLine(); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+    // eslint-disable-next-line
+  }, [open, godowns]);
 
   const save = async () => {
     try {
@@ -233,7 +250,7 @@ export default function Sales() {
                     })}
                   </tbody>
                 </table>
-                <button data-testid="btn-add-line" onClick={()=>setForm({...form,items:[...form.items,{...emptyLine}]})} className="w-full py-2 text-sm text-blue-600 hover:bg-blue-50 border-t border-slate-200 font-medium flex items-center justify-center gap-1"><Plus className="w-4 h-4"/>Add Item</button>
+                <button data-testid="btn-add-line" onClick={addLine} className="w-full py-2 text-sm text-blue-600 hover:bg-blue-50 border-t border-slate-200 font-medium flex items-center justify-center gap-1"><Plus className="w-4 h-4"/>Add Item <span className="text-xs text-slate-400 ml-2">(Ctrl+N)</span></button>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -249,9 +266,12 @@ export default function Sales() {
                 </div>
               </div>
             </div>
-            <div className="p-6 border-t border-slate-200 flex justify-end gap-2">
-              <button onClick={()=>setOpen(false)} className="h-10 px-4 rounded-lg border border-slate-200 text-sm font-medium text-slate-700">Cancel</button>
-              <button data-testid="save-sale" onClick={save} className="h-10 px-4 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">Save Invoice</button>
+            <div className="p-6 border-t border-slate-200 flex justify-between items-center gap-2">
+              <div className="text-xs text-slate-400">Shortcuts: <kbd className="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 text-slate-600">Ctrl+N</kbd> add item · <kbd className="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 text-slate-600">Esc</kbd> close</div>
+              <div className="flex gap-2">
+                <button onClick={()=>setOpen(false)} className="h-10 px-4 rounded-lg border border-slate-200 text-sm font-medium text-slate-700">Cancel</button>
+                <button data-testid="save-sale" onClick={save} className="h-10 px-4 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">Save Invoice</button>
+              </div>
             </div>
           </div>
         </div>

@@ -1,0 +1,23 @@
+{
+  "summary": "Verified opening_balance bug fix (customers + suppliers) end-to-end plus Sales dialog godown auto-preselect and Ctrl+N keyboard shortcut. All requested checks passed on both backend and frontend.",
+  "tested_scope": ["backend", "frontend", "integration"],
+  "passed": [
+    "POST /api/customers with opening_balance=5000 -> GET returns outstanding=5000",
+    "PUT /api/customers/{id} with opening_balance=7500 updates outstanding to 7500",
+    "POST /api/suppliers with opening_balance=3000 -> GET returns payable=3000",
+    "PUT /api/suppliers/{id} with opening_balance=4500 updates payable to 4500",
+    "Customers UI: data-testid=cust-opening present; creating with 1500 shows in list",
+    "Suppliers UI: data-testid=sup-opening present; creating with 2500 shows in list",
+    "Suppliers Edit (pencil icon, 3 rows present) reopens dialog with opening_balance prefilled (=payable, e.g. 3000)",
+    "Sales dialog opens via btn-add-sale; first line godown auto-selected to 'Godown A (0)' (regex fallback; no Main Shop existed)",
+    "New rows added by both 'Add Item' button and Ctrl+N; each new row's godown is also auto-preselected (3 rows all show Godown A)",
+    "Dialog footer shows kbd hints: 'Ctrl+N add item · Esc close'",
+    "Owner login (owner@sss.com/owner123) works; dashboard/sales/customers/suppliers pages render"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": "Sales dialog is a plain modal div (not role=dialog). Godown auto-preselect chose 'Godown A' because no godown named 'Main Shop' exists in seed data — matches spec (regex fallback to first godown). Backend duplicate SupplierIn removal confirmed working."
+}
