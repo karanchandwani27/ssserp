@@ -893,7 +893,8 @@ async def dashboard_charts(user=Depends(get_current_user)):
     sales_recent = await db.sales.find({"sale_date": {"$gte": thirty}}, {"_id": 0}).to_list(20000)
     by_prod = {}
     for s in sales_recent:
-        by_prod[s["product_name"]] = by_prod.get(s["product_name"], 0) + s["quantity"]
+        for it in s.get("items", []):
+            by_prod[it["product_name"]] = by_prod.get(it["product_name"], 0) + it["quantity"]
     sorted_p = sorted(by_prod.items(), key=lambda x: x[1], reverse=True)
     fast_moving = [{"product": k, "qty": v} for k, v in sorted_p[:5]]
     slow_moving = [{"product": k, "qty": v} for k, v in sorted_p[-5:]] if len(sorted_p) > 5 else []

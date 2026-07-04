@@ -1,0 +1,17 @@
+{
+  "summary": "Re-verified fix for /api/dashboard/charts KeyError. Backend now iterates s.get('items', []) and reads it['product_name']/it['quantity'] correctly. All 5 expected keys returned. Aggregation across multiple sales confirmed (qty 3 + qty 2 = 5). Dashboard loads in the browser without any error overlay after owner login.",
+  "tested_scope": ["backend", "frontend", "integration"],
+  "passed": [
+    "POST /api/auth/login owner@sss.com -> 200 with JWT",
+    "GET /api/dashboard/charts -> 200; fast_moving populated from multi-line sale items ({product:'AK 9x13 C II Kg', qty:3.0}); all 5 keys present (sales_trend, inventory_by_godown, fast_moving, slow_moving, category_distribution)",
+    "POST /api/sales multi-line schema -> 200; created second sale with qty 2 for same product",
+    "GET /api/dashboard/charts after second sale -> fast_moving qty aggregated to 5.0 across sales (correct)",
+    "GET /api/dashboard/stats -> 200 with all KPI fields (total_inventory, total_products, total_godowns, total_stock_value, sales_today=620, sales_month=620, pending_customer_payments, pending_supplier_payments, low_stock_count, out_of_stock_count, employees_present, alerts_count)",
+    "Frontend: login redirects to /, Dashboard renders KPI cards + Monthly Sales Trend chart + Category Mix chart; no React runtime error overlay; no page errors captured"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true
+}
