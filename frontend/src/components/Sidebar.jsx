@@ -23,7 +23,7 @@ export default function Sidebar({ businessName = "SSS" }) {
   const [alertCount, setAlertCount] = useState(0);
 
   useEffect(() => {
-    const fetchAlerts = () => api.get("/dashboard/stats").then(r => setAlertCount(r.data.alerts_count || 0)).catch(()=>{});
+    const fetchAlerts = () => api.get("/dashboard/stats").then(r => setAlertCount(r.data.alerts_count || 0)).catch((e) => console.error("Alert count fetch failed:", e));
     fetchAlerts();
     const t = setInterval(fetchAlerts, 30000);
     return () => clearInterval(t);

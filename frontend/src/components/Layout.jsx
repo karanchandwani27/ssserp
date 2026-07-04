@@ -7,7 +7,7 @@ import api from "@/lib/api";
 export default function Layout() {
   const [businessName, setBusinessName] = useState("SSS");
   useEffect(() => {
-    api.get("/config").then((r) => setBusinessName(r.data.business_name)).catch(() => {});
+    api.get("/config").then((r) => setBusinessName(r.data.business_name)).catch((e) => console.error("Failed to load config:", e));
   }, []);
   return (
     <div className="flex min-h-screen bg-slate-50">

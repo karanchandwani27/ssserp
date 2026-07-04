@@ -20,7 +20,9 @@ export default function Topbar({ businessName = "SSS" }) {
         const { data } = await api.get(`/search?q=${encodeURIComponent(q)}`);
         setResults(data);
         setOpen(true);
-      } catch (e) {}
+      } catch (e) {
+        console.error("Search failed:", e);
+      }
     }, 250);
     return () => clearTimeout(t);
   }, [q]);

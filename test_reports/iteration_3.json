@@ -1,0 +1,31 @@
+{
+  "summary": "Regression pass after code-quality iteration (empty catch -> console.error in Topbar/Layout/Sidebar). Login, /api/config, /api/dashboard/stats, customer/supplier POST with opening_balance, and multi-line /api/sales + /api/purchases all working. However, /api/dashboard/charts returns HTTP 500 (KeyError: 'product_name') as soon as any multi-line sale exists in DB — frontend Dashboard now shows a runtime error overlay because the previously-silent catch now propagates.",
+  "tested_scope": ["backend", "frontend", "auth", "integration"],
+  "passed": [
+    "POST /api/auth/login owner@sss.com/owner123 returns JWT + user object",
+    "GET /api/config (auth required) returns business_name='SSS'",
+    "GET /api/dashboard/stats returns 200 with all required keys (total_inventory, total_products, total_godowns, alerts_count) plus extras",
+    "POST /api/customers with opening_balance=750 persists as `outstanding`=750.0 (200)",
+    "POST /api/suppliers with opening_balance persists (200)",
+    "POST /api/purchases multi-line (2 items, price+godown_id per item) -> 200 with correct total and items array",
+    "POST /api/sales multi-line (2 items) -> 200 with correct items array",
+    "Frontend loads login page, login redirects to /, sidebar renders with Alerts link, Dashboard shows KPI cards",
+    "Global search in Topbar accepts input and returns grouped results (Products bucket visible)",
+    "GET /api/dashboard/charts returns 200 with all 5 expected keys when no multi-line sale exists (initial check)"
+  ],
+  "failed": [
+    {
+      "area": "backend /api/dashboard/charts",
+      "issue": "HTTP 500 KeyError: 'product_name' at /app/backend/server.py line 896. Loop iterates `sales_recent` and accesses `s['product_name']` + `s['quantity']` at the top level, but the current sale schema stores product info inside `items[]` (multi-line). Line 881 likely has the same issue with `s['total']` vs `total_amount`. Bug is data-dependent — surfaces only after a real multi-line sale is persisted.",
+      "evidence": "curl /api/dashboard/charts -> HTTP 500 'Internal Server Error'; backend.err.log shows `KeyError: 'product_name'`; frontend shows 'Uncaught runtime errors' overlay on Dashboard with two 500s from axios.",
+      "priority": "HIGH"
+    }
+  ],
+  "action_items": [
+    "Fix /app/backend/server.py get_dashboard_charts (~lines 880-899): iterate `s.get('items', [])` when computing fast/slow moving by product, and use `s.get('total_amount', s.get('total', 0))` for sales_trend. Same aggregation pattern likely also needed for anywhere else that reads flat product_name/total/quantity off a sale doc.",
+    "This bug pre-dates the current iteration's console.error change but is now user-visible because the silent catch was removed — the code-quality fix is actually working as intended (surfacing latent bug). No rollback needed."
+  ],
+  "success_rate": {"backend": "90%", "frontend": "80%"},
+  "retest_needed": true,
+  "full_testing_deferred": true
+}
